@@ -25,6 +25,33 @@ def default_of(param: Any) -> str:
     return f"`{value}`"
 
 
+def type_of(param: Any) -> str:
+    """The type of a parameter, for the table.
+
+    Typer up to 0.28 keeps a Click type on the parameter; from 0.29 on it
+    describes the type with a ``type_descriptor`` instead. Both give the
+    same names: ``str``, ``int``, ``path``, ``directory``, ``int range``…
+    A repeatable parameter shows the type of one value, as Click did.
+
+    :param param: The parameter.
+    :returns: The type name.
+    """
+    if getattr(param, "is_flag", False):
+        return "flag"
+    if hasattr(param, "type"):
+        return param.type.name
+    desc = param.type_descriptor
+    if desc.is_choice:
+        return "choice"
+    name = param.bare_type()
+    if desc.is_list:
+        name = name.removeprefix("list[").removesuffix("]")
+    if desc.is_path or name == "Path":
+        return {"dir": "directory"}.get(desc.path_type, desc.path_type)
+    name = {"bool": "boolean"}.get(name, name)
+    return f"{name} range" if desc.is_ranged else name
+
+
 def rows(params: list[Any]) -> list[str]:
     """Table rows of the parameters of a command.
 
@@ -36,11 +63,11 @@ def rows(params: list[Any]) -> list[str]:
         if getattr(param, "hidden", False) or param.name == "help":
             continue
         if param.param_type_name == "argument":
-            name = f"`{param.human_readable_name}`"
+            name = f"`{param.metavar or param.name}`"
         else:
             names = sorted(param.opts, key=len, reverse=True)
             name = ", ".join(f"`{item}`" for item in (*names, *param.secondary_opts))
-        kind = "flag" if getattr(param, "is_flag", False) else param.type.name
+        kind = type_of(param)
         required = "yes" if param.required else "no"
         text = cell(getattr(param, "help", "") or "").replace("<", "\\<")
         # linkify takes a bare file name for a web address
