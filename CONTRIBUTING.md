@@ -83,6 +83,15 @@ The types are `breaking`, `feature`, `bugfix`, `internal`, `documentation` and `
 Added support for the @upgrade service. @your-github-username
 ```
 
+## Release
+
+Maintainers release with [repoplone](https://github.com/plone/repoplone), pinned in the `release` dependency group, and never upload from their own machine:
+
+1. Run `make release VERSION=1.0.0a6` (or another version, or a keyword such as `a` or `minor`), which bumps `version.txt` and `src/plone_client/__init__.py`, builds `CHANGELOG.md` from the news fragments, commits, tags and creates the GitHub release. Run it on a clean `main`.
+2. Publishing to PyPI happens in `.github/workflows/release.yml` when the GitHub release is published. To retry a failed upload, run that workflow by hand with the tag.
+
+The settings are in `repository.toml`. Run `uv run --group release repoplone settings sanity-check` to check them.
+
 ## Report a bug
 
 Open an issue at <https://github.com/plone/plone-client/issues>, with the versions of plone-client, Plone and plone.restapi, and the smallest example that shows the problem.

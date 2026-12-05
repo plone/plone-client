@@ -1,0 +1,1 @@
+Releases are cut with repoplone 2.x, pinned in the `release` dependency group, and published to PyPI from GitHub Actions with trusted publishing. @ericof
