@@ -84,9 +84,8 @@ docs = [
     "vale>=3.9.0",
 ]
 release = [
-    "towncrier>=24.8.0",
-    "zest-releaser[recommended]>=9.5.0",
-    "zestreleaser-towncrier>=1.3.0",
+    # Pinned: `make release` runs this exact repoplone version
+    "repoplone==2.0.0a3",
 ]
 
 [tool.uv]
@@ -141,10 +140,6 @@ showcontent = true
 directory = "tests"
 name = "Tests"
 showcontent = true
-
-[tool.zest-releaser]
-upload-pypi = false # Build and upload with uv
-python-file-with-version = "src/plone_client/__init__.py"
 
 [tool.ruff]
 line-length = 88

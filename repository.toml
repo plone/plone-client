@@ -1,0 +1,21 @@
+# Read by repoplone 2.x, which releases this repository: `make release VERSION=…`.
+# The package is published by .github/workflows/release.yml (trusted publishing),
+# so repoplone uploads nothing itself.
+spec_version = "2"
+
+[repository]
+name = "plone-client"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+issues_url = "https://github.com/plone/plone-client/issues"
+
+[[package]]
+type = "python"
+name = "plone-client"
+path = "."
+code_path = "src/plone_client"
+changelog = "CHANGELOG.md"
+towncrier.settings = "pyproject.toml"
+
+[package.publishing]
+mode = "trusted"

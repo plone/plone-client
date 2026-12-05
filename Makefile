@@ -20,6 +20,7 @@ DOCS_VALEOPTS ?=
 # Read the Docs sets it; a local run of docs-rtd writes here instead.
 READTHEDOCS_OUTPUT ?= $(DOCS_BUILDDIR)/rtd
 PAGE ?=
+VERSION ?=
 DEMO ?=
 UPDATE ?=
 CHECK_OPTIONS := $(if $(DEMO),--demo) $(if $(UPDATE),--update)
@@ -158,11 +159,6 @@ changelog: ## Preview the next change log entry
 # Release
 ############################################
 .PHONY: release
-release: install ## Release the package to pypi.org
+release: install ## Release with repoplone (make release VERSION=1.0.0a6)
 	@echo -e "$(GREEN)==> Release package$(RESET)"
-	@$(UV) run --group release prerelease
-	@$(UV) run --group release release
-	@rm -Rf dist
-	@$(UV) build
-	@$(UV) publish
-	@$(UV) run --group release postrelease
+	@$(UV) run --group release repoplone release $(VERSION)
