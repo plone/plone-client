@@ -939,7 +939,11 @@ BlockEdit = Callable[[dict[str, Any]], dict[str, Any]]
 
 
 def _edit_blocks(
-    client: "PloneClient", ref: str, name: str, edit: BlockEdit
+    client: "PloneClient",
+    ref: str,
+    name: str,
+    edit: BlockEdit,
+    change_note: str | None = None,
 ) -> OperationResult:
     """Read the blocks of an item, change them, and save them in one request.
 
@@ -954,6 +958,8 @@ def _edit_blocks(
     :param name: Name of the operation.
     :param edit: Changes ``blocks`` and ``blocks_layout`` in place, and
         returns what changed, for the result.
+    :param change_note: Note for the version history, sent as ``changeNote``
+        with the change; none is sent when it is empty.
     :returns: The result; ``item`` has an outline of the saved blocks.
     :raises ValueError: If the item has no blocks, keeps its content in one
         Plate document, or the change is refused.
@@ -979,6 +985,8 @@ def _edit_blocks(
         }
         details = edit(data)
         data = blocks.tidy(data["blocks"], data["blocks_layout"])
+        if change_note:
+            data["changeNote"] = change_note
         client.content.update(path, data, representation=False)
         result.changed.append({"@id": item["@id"], **details})
         result.item = _summary(
@@ -1003,6 +1011,76 @@ def _holder(data: dict[str, Any], block_id: str) -> dict[str, Any]:
     return holder
 
 
+def _insert(
+    data: dict[str, Any],
+    built: Mapping[str, Any],
+    after: str | None = None,
+    position: int | None = None,
+) -> list[str]:
+    """Add built blocks to the blocks of an item, changing it in place.
+
+    :param data: ``blocks`` and ``blocks_layout`` of the item.
+    :param built: Blocks and layout from :func:`~plone_client.blocks.build`.
+    :param after: Id of the block to add them after, in its container.
+    :param position: Index among the item's own blocks; ``0`` is the top.
+    :returns: The ids of the new blocks.
+    :raises ValueError: If both ``after`` and ``position`` are given, ``after``
+        names no block, or ``position`` is outside the layout.
+    """
+    if after is not None and position is not None:
+        raise ValueError("Give either after or position, not both")
+    holder = _holder(data, after) if after is not None else data
+    order = holder.setdefault("blocks_layout", {}).setdefault(
+        "items", list(holder["blocks"])
+    )
+    if after is not None:
+        index = order.index(after) + 1 if after in order else len(order)
+    elif position is not None:
+        if not 0 <= position <= len(order):
+            raise ValueError(
+                f"position must be between 0 and {len(order)}, not {position}"
+            )
+        index = position
+    else:
+        index = len(order)
+    ids = list(built["blocks_layout"]["items"])
+    holder["blocks"].update(built["blocks"])
+    order[index:index] = ids
+    return ids
+
+
+def _update(
+    data: dict[str, Any], block_id: str, changes: Mapping[str, Any], replace: bool
+) -> None:
+    """Change the data of one block, at any depth, in place.
+
+    :param data: ``blocks`` and ``blocks_layout`` of the item.
+    :param block_id: Id of the block.
+    :param changes: Values to merge into the block, or its new data.
+    :param replace: Replace the block's data instead of merging into it.
+    :raises ValueError: If there is no such block.
+    """
+    holder = _holder(data, block_id)
+    old = holder["blocks"][block_id]
+    base = {"@type": old.get("@type")} if replace else old
+    holder["blocks"][block_id] = blocks.normalize({**base, **changes})
+
+
+def _remove(data: dict[str, Any], block_ids: Iterable[str]) -> None:
+    """Remove blocks, with the blocks inside them, from the item in place.
+
+    :param data: ``blocks`` and ``blocks_layout`` of the item.
+    :param block_ids: Ids of the blocks.
+    :raises ValueError: If a block is not found.
+    """
+    for block_id in block_ids:
+        holder = _holder(data, block_id)
+        del holder["blocks"][block_id]
+        order = holder["blocks_layout"]["items"]
+        if block_id in order:
+            order.remove(block_id)
+
+
 def add_blocks(
     client: "PloneClient",
     ref: str,
@@ -1010,19 +1088,21 @@ def add_blocks(
     *,
     after: str | None = None,
     position: int | None = None,
+    change_note: str | None = None,
 ) -> OperationResult:
     """Add blocks to an item, keeping the blocks it has.
 
     The blocks are normalized with :func:`~plone_client.blocks.normalize`,
     so a container may list the blocks inside it. They go after the block
-    ``after``, in the same container as it, or at ``position`` among the item's own
-    blocks, or at the end.
+    ``after``, in the same container as it, or at ``position`` among the item's
+    own blocks, or at the end.
 
     :param client: The client.
     :param ref: Path or URL of the item.
     :param items: The blocks, in order, each with an ``@type``.
     :param after: Id of the block to add them after.
     :param position: Index in the item's layout; ``0`` is the top.
+    :param change_note: Note for the version history, sent as ``changeNote``.
     :returns: The result; its changed entry lists the ``added`` ids.
     :raises ValueError: If a block has no ``@type``, both ``after`` and
         ``position`` are given, ``after`` names no block, or ``position`` is
@@ -1034,28 +1114,11 @@ def add_blocks(
     built = blocks.build(*(blocks.normalize(item) for item in items))
     if not built["blocks"]:
         raise ValueError("No blocks to add")
-    ids = built["blocks_layout"]["items"]
 
     def edit(data: dict[str, Any]) -> dict[str, Any]:
-        holder = _holder(data, after) if after is not None else data
-        order = holder.setdefault("blocks_layout", {}).setdefault(
-            "items", list(holder["blocks"])
-        )
-        if after is not None:
-            index = order.index(after) + 1 if after in order else len(order)
-        elif position is not None:
-            if not 0 <= position <= len(order):
-                raise ValueError(
-                    f"position must be between 0 and {len(order)}, not {position}"
-                )
-            index = position
-        else:
-            index = len(order)
-        holder["blocks"].update(built["blocks"])
-        order[index:index] = ids
-        return {"added": ids}
+        return {"added": _insert(data, built, after, position)}
 
-    return _edit_blocks(client, ref, "add_blocks", edit)
+    return _edit_blocks(client, ref, "add_blocks", edit, change_note)
 
 
 def update_block(
@@ -1065,6 +1128,7 @@ def update_block(
     data: Mapping[str, Any],
     *,
     replace: bool = False,
+    change_note: str | None = None,
 ) -> OperationResult:
     """Change the data of one block, at any depth.
 
@@ -1074,29 +1138,32 @@ def update_block(
     :param data: Values to merge into the block, or, with ``replace``, its
         new data. The ``@type`` is kept unless ``data`` has one.
     :param replace: Replace the block's data instead of merging into it.
+    :param change_note: Note for the version history, sent as ``changeNote``.
     :returns: The result; its changed entry lists the ``updated`` id.
     :raises ValueError: If there is no such block. Nothing is changed then.
     :raises PloneOperationError: If a request fails.
     """
 
     def edit(found: dict[str, Any]) -> dict[str, Any]:
-        holder = _holder(found, block_id)
-        old = holder["blocks"][block_id]
-        base = {"@type": old.get("@type")} if replace else old
-        holder["blocks"][block_id] = blocks.normalize({**base, **data})
+        _update(found, block_id, data, replace)
         return {"updated": [block_id]}
 
-    return _edit_blocks(client, ref, "update_block", edit)
+    return _edit_blocks(client, ref, "update_block", edit, change_note)
 
 
 def remove_blocks(
-    client: "PloneClient", ref: str, block_ids: str | Iterable[str]
+    client: "PloneClient",
+    ref: str,
+    block_ids: str | Iterable[str],
+    *,
+    change_note: str | None = None,
 ) -> OperationResult:
     """Remove blocks from an item, at any depth, with the blocks inside them.
 
     :param client: The client.
     :param ref: Path or URL of the item.
     :param block_ids: Id of a block, or several.
+    :param change_note: Note for the version history, sent as ``changeNote``.
     :returns: The result; its changed entry lists the ``removed`` ids.
     :raises ValueError: If a block is not found. Nothing is changed then.
     :raises PloneOperationError: If a request fails.
@@ -1104,15 +1171,107 @@ def remove_blocks(
     ids = [block_ids] if isinstance(block_ids, str) else list(block_ids)
 
     def edit(data: dict[str, Any]) -> dict[str, Any]:
-        for block_id in ids:
-            holder = _holder(data, block_id)
-            del holder["blocks"][block_id]
-            order = holder["blocks_layout"]["items"]
-            if block_id in order:
-                order.remove(block_id)
+        _remove(data, ids)
         return {"removed": ids}
 
-    return _edit_blocks(client, ref, "remove_blocks", edit)
+    return _edit_blocks(client, ref, "remove_blocks", edit, change_note)
+
+
+#: The kinds of change :func:`edit_blocks` makes, by their ``op``.
+BLOCK_CHANGE_OPS = ("update", "add", "remove")
+
+
+def _need(change: Mapping[str, Any], key: str) -> Any:
+    """A value a change needs.
+
+    :param change: The change.
+    :param key: Name of the value.
+    :returns: The value.
+    :raises ValueError: If the change has no such value.
+    """
+    if change.get(key) is None:
+        raise ValueError(f"A {change.get('op')} change needs {key}")
+    return change[key]
+
+
+def _apply_change(
+    data: dict[str, Any], change: Mapping[str, Any]
+) -> tuple[str, list[str]]:
+    """Make one change of :func:`edit_blocks` in place.
+
+    :param data: ``blocks`` and ``blocks_layout`` of the item.
+    :param change: The change, with its ``op``.
+    :returns: The kind of change (``updated``, ``added`` or ``removed``) and
+        the ids it touched.
+    :raises ValueError: If the change is malformed or names no block.
+    """
+    if not isinstance(change, Mapping):
+        raise ValueError(f"A change must be a mapping, not {change!r}")
+    op = change.get("op")
+    if op == "update":
+        block_id = _need(change, "block_id")
+        changes = _need(change, "data")
+        if not isinstance(changes, Mapping):
+            raise ValueError("An update change needs data as a mapping")
+        _update(data, block_id, changes, bool(change.get("replace", False)))
+        return "updated", [block_id]
+    if op == "add":
+        items = _need(change, "items")
+        if not isinstance(items, list) or not items:
+            raise ValueError("An add change needs a non-empty list of items")
+        built = blocks.build(*(blocks.normalize(item) for item in items))
+        ids = _insert(data, built, change.get("after"), change.get("position"))
+        return "added", ids
+    if op == "remove":
+        block_ids = _need(change, "block_ids")
+        ids = [block_ids] if isinstance(block_ids, str) else list(block_ids)
+        _remove(data, ids)
+        return "removed", ids
+    raise ValueError(f"Unknown op {op!r}; use one of: {', '.join(BLOCK_CHANGE_OPS)}")
+
+
+def edit_blocks(
+    client: "PloneClient",
+    ref: str,
+    changes: Iterable[Mapping[str, Any]],
+    *,
+    change_note: str | None = None,
+) -> OperationResult:
+    """Change several blocks of an item in one request, with one change note.
+
+    The changes run in order, each on the result of the ones before it, and
+    the item is saved once, so a group of edits makes one version. Each
+    change is a mapping with an ``op``, and takes the arguments of the
+    operation it names:
+
+    - ``{"op": "update", "block_id": …, "data": {…}, "replace": false}``, as
+      :func:`update_block`;
+    - ``{"op": "add", "items": […], "after": null, "position": null}``, as
+      :func:`add_blocks`;
+    - ``{"op": "remove", "block_ids": […]}``, as :func:`remove_blocks`.
+
+    :param client: The client.
+    :param ref: Path or URL of the item.
+    :param changes: The changes, in order.
+    :param change_note: Note for the version history, sent as ``changeNote``.
+    :returns: The result; its changed entry lists the ``updated``, ``added``
+        and ``removed`` ids of all the changes.
+    :raises ValueError: If there are no changes, a change is malformed or
+        names no block. Nothing is changed then.
+    :raises PloneOperationError: If a request fails.
+    """
+    ops = list(changes)
+    if not ops:
+        raise ValueError("No changes given")
+
+    def edit(data: dict[str, Any]) -> dict[str, Any]:
+        details: dict[str, list[str]] = {}
+        for change in ops:
+            kind, ids = _apply_change(data, change)
+            details.setdefault(kind, []).extend(ids)
+        return details
+
+    return _edit_blocks(client, ref, "edit_blocks", edit, change_note)
 
 
 #: Blocks that show fields of the item, kept by :func:`set_blocks`.
@@ -1120,7 +1279,11 @@ FIELD_BLOCKS = ("title", "description")
 
 
 def set_blocks(
-    client: "PloneClient", ref: str, items: Iterable[Mapping[str, Any]]
+    client: "PloneClient",
+    ref: str,
+    items: Iterable[Mapping[str, Any]],
+    *,
+    change_note: str | None = None,
 ) -> OperationResult:
     """Replace all the blocks of an item.
 
@@ -1132,6 +1295,7 @@ def set_blocks(
     :param ref: Path or URL of the item.
     :param items: The new blocks, in order, each with an ``@type``; see
         :func:`~plone_client.blocks.normalize`.
+    :param change_note: Note for the version history, sent as ``changeNote``.
     :returns: The result; its changed entry lists the ``added`` ids and the
         ``removed`` ones.
     :raises ValueError: If a block has no ``@type``. Nothing is changed then.
@@ -1156,4 +1320,4 @@ def set_blocks(
         data["blocks_layout"]["items"] = kept + built["blocks_layout"]["items"]
         return {"added": built["blocks_layout"]["items"], "removed": removed}
 
-    return _edit_blocks(client, ref, "set_blocks", edit)
+    return _edit_blocks(client, ref, "set_blocks", edit, change_note)

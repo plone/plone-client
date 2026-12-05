@@ -1,0 +1,1 @@
+The MCP tools `update_block`, `add_blocks`, `remove_blocks` and `set_blocks` take an optional `change_note`, which is sent as `changeNote` and kept with the new version. The new tool `edit_blocks` applies several block changes (update, add and remove) in one `PATCH` with one change note, so a group of small edits becomes one version. @ericof

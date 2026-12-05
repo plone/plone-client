@@ -39,6 +39,7 @@ WRITE_TOOLS = {
     "copy_content",
     "create_content",
     "create_content_with_files",
+    "edit_blocks",
     "delete_content",
     "link_translation",
     "move_content",
@@ -902,7 +903,7 @@ def test_serve_warns_on_stderr_and_still_starts(
         def run(self, transport: str) -> None:
             started.append(transport)
 
-    def fake_build(target, rejected=(), tools=None):
+    def fake_build(target, rejected=(), tools=None, **options):
         built.append(rejected)
         return FakeServer()
 
@@ -923,7 +924,7 @@ def test_serve_is_quiet_without_credentials(client_factory, site, monkeypatch, c
         def run(self, transport: str) -> None:
             pass
 
-    def fake_build(target, rejected=(), tools=None):
+    def fake_build(target, rejected=(), tools=None, **options):
         built.append(rejected)
         return FakeServer()
 
@@ -1007,3 +1008,123 @@ def test_serve_over_http(client, site, monkeypatch, capsys):
     assert isinstance(app, mcp_server.BearerToken)
     assert options == {"host": "192.0.2.10", "port": 9000, "log_level": "warning"}
     assert "serving MCP at http://192.0.2.10:9000/mcp" in capsys.readouterr().err
+
+
+def _last_patch(site):
+    """The body of the last PATCH the site received."""
+    request = [r for r in site.requests if r.method == "PATCH"][-1]
+    return json.loads(request.content)
+
+
+def test_block_tools_take_a_change_note(client, site):
+    site.add("GET", "/page", page_with_blocks())
+    server = mcp_server.build_server(client)
+    for name in ("add_blocks", "update_block", "remove_blocks", "set_blocks"):
+        assert "change_note" in tools(server)[name].input_schema["properties"], name
+    call(
+        server,
+        "update_block",
+        path="/page",
+        block_id="a",
+        data={"plaintext": "Yo"},
+        change_note="Fixed a typo",
+    )
+    assert _last_patch(site)["changeNote"] == "Fixed a typo"
+    call(server, "remove_blocks", path="/page", block_ids=["a"], change_note="Gone")
+    assert _last_patch(site)["changeNote"] == "Gone"
+
+
+def test_edit_blocks_tool(client, site):
+    site.add("GET", "/page", page_with_blocks())
+    server = mcp_server.build_server(client)
+    result = call(
+        server,
+        "edit_blocks",
+        path="/page",
+        changes=[
+            {"op": "update", "block_id": "a", "data": {"plaintext": "Yo"}},
+            {"op": "add", "items": [{"@type": "image"}], "after": "t"},
+        ],
+        change_note="Two edits",
+    )
+    assert [r.method for r in site.requests].count("PATCH") == 1
+    assert result["changed"][0]["updated"] == ["a"]
+    (new,) = result["changed"][0]["added"]
+    assert [entry["id"] for entry in result["item"]["blocks"]] == ["t", new, "a"]
+    assert _last_patch(site)["changeNote"] == "Two edits"
+
+
+def test_update_content_reads_a_json_file(client, site, tmp_path):
+    site.add("PATCH", "/news", {"@id": f"{SITE_URL}/news", "title": "From file"})
+    source = tmp_path / "data.json"
+    source.write_text(json.dumps({"title": "From file"}), encoding="utf-8")
+    server = mcp_server.build_server(client)
+    call(server, "update_content", path="/news", data_file=str(source))
+    assert _last_patch(site) == {"title": "From file"}
+
+
+def test_set_blocks_reads_a_json_file(client, site, tmp_path):
+    site.add("GET", "/page", page_with_blocks())
+    source = tmp_path / "blocks.json"
+    source.write_text(
+        json.dumps([{"@type": "slate", "plaintext": "From file"}]), encoding="utf-8"
+    )
+    server = mcp_server.build_server(client)
+    replaced = call(server, "set_blocks", path="/page", blocks_file=str(source))
+    assert [entry["@type"] for entry in replaced["item"]["blocks"]] == [
+        "title",
+        "slate",
+    ]
+    body = _last_patch(site)
+    (block,) = [b for b in body["blocks"].values() if b["@type"] == "slate"]
+    assert block["plaintext"] == "From file"
+
+
+@pytest.mark.parametrize(
+    "tool,arguments,message",
+    [
+        (
+            "update_content",
+            {"data": {"title": "x"}, "data_file": "data.json"},
+            "Give data or data_file, not both",
+        ),
+        (
+            "set_blocks",
+            {"items": [{"@type": "slate"}], "blocks_file": "blocks.json"},
+            "Give items or blocks_file, one of them",
+        ),
+        ("set_blocks", {}, "Give items or blocks_file, one of them"),
+    ],
+)
+def test_file_and_inline_data_are_exclusive(client, site, tool, arguments, message):
+    server = mcp_server.build_server(client)
+    error = tool_error(server, tool, path="/page", **arguments)
+    assert error["error"]["message"] == message
+    assert site.requests == []
+
+
+def test_only_json_files_are_read(client, site, tmp_path):
+    source = tmp_path / "data.txt"
+    source.write_text(json.dumps({"title": "x"}), encoding="utf-8")
+    server = mcp_server.build_server(client)
+    error = tool_error(server, "update_content", path="/news", data_file=str(source))
+    assert error["error"]["message"].startswith("Only .json files are read")
+    assert site.requests == []
+
+
+def test_json_file_must_hold_the_kind_of_data(client, site, tmp_path):
+    source = tmp_path / "blocks.json"
+    source.write_text(json.dumps({"@type": "slate"}), encoding="utf-8")
+    server = mcp_server.build_server(client)
+    error = tool_error(server, "set_blocks", path="/page", blocks_file=str(source))
+    assert error["error"]["message"].endswith("must hold a list of blocks")
+    assert site.requests == []
+
+
+def test_files_are_refused_over_http(client, site, tmp_path):
+    source = tmp_path / "data.json"
+    source.write_text(json.dumps({"title": "x"}), encoding="utf-8")
+    server = mcp_server.build_server(client, local_files=False)
+    error = tool_error(server, "update_content", path="/news", data_file=str(source))
+    assert "cannot read a local file" in error["error"]["message"]
+    assert site.requests == []

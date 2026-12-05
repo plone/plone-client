@@ -132,6 +132,7 @@ In the group rows, `/` separates the panels of the group's help: Browse, then Wr
 | 3 | `--title`, `--description` | The title and the description. |
 
 `create` adds a title block and a description block to an item created without `blocks`, unless given `--no-blocks`.
+`create` and `update` take `blocks` as an ordered list in `--data`, with an `@type` for each block, and build the block ids and the layout as the MCP tools do, so the same JSON works in both.
 
 (reference-cli-output)=
 
