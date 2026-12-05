@@ -212,7 +212,7 @@ def create(
         body.update(
             blocks_helpers.build(blocks_helpers.title(), blocks_helpers.description())
         )
-    item = client.content.create(parent, portal_type, body)
+    item = client.content.create(parent, portal_type, blocks_helpers.prepare(body))
     if publish and not client.dry_run:
         client.workflow.transition(item["@id"], publish)
         item = client.content.get(item["@id"])
@@ -237,7 +237,9 @@ def update(
     body = payload(data, assignments or [], title=title, description=description)
     if not body:
         raise ValueError("Nothing to change: give --data, --set, --title…")
-    item = client.content.update(ref, body, lock_token=lock_token)
+    item = client.content.update(
+        ref, blocks_helpers.prepare(body), lock_token=lock_token
+    )
     emit(ctx, item if full or client.dry_run or item is None else summary(item))
 
 

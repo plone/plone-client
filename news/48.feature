@@ -1,0 +1,1 @@
+`plone-client create` and `plone-client update` accept an ordered list of blocks in `--data` and build the block ids and `blocks_layout` the way the MCP tools do, so the same JSON works in both. @ericof

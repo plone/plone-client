@@ -50,6 +50,7 @@ from mcp.server.mcpserver.exceptions import ResourceError
 from mcp.server.mcpserver.exceptions import ResourceNotFoundError
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
+from pathlib import Path
 from pydantic import Field
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp
@@ -169,6 +170,13 @@ Data = Annotated[
         "blocks may be a list of blocks in order, each with an @type."
     ),
 ]
+ChangeNote = Annotated[
+    str | None,
+    Field(
+        description="Note for the version history, such as why the blocks "
+        "changed; the site keeps it with the new version."
+    ),
+]
 BlocksChoice = Annotated[
     dict[str, bool | dict[str, Any]] | None,
     Field(
@@ -194,6 +202,32 @@ Blocks = Annotated[
         "the data of each block."
     ),
 ]
+
+
+def read_json_file(path: str, local_files: bool, expected: type) -> Any:
+    """Read the data of a tool from a local JSON file.
+
+    :param path: Path of the file; ``~`` is expanded.
+    :param local_files: Whether this server reads local files; it does not
+        over HTTP, where the path would name a file on the server.
+    :param expected: ``dict`` for an object, ``list`` for blocks.
+    :returns: The parsed data.
+    :raises ValueError: If the server reads no local files, the file is not
+        a ``.json`` file, or its data is not of the kind expected.
+    """
+    if not local_files:
+        raise ValueError(
+            "This server runs over HTTP and cannot read a local file; "
+            "send the data inline instead"
+        )
+    file = Path(path).expanduser()
+    if file.suffix.lower() != ".json":
+        raise ValueError(f"Only .json files are read, not {path!r}")
+    found = json.loads(file.read_text(encoding="utf-8"))
+    if not isinstance(found, expected):
+        kind = "an object" if expected is dict else "a list of blocks"
+        raise ValueError(f"{path} must hold {kind}")
+    return found
 
 
 def tool_errors(func: Tool) -> Tool:
@@ -749,6 +783,8 @@ def build_server(
     target: PloneClient | Sites,
     rejected: tuple[str, ...] = (),
     tools: Iterable[str] | None = None,
+    *,
+    local_files: bool = True,
 ) -> MCPServer:
     """An MCP server whose tools work on one site or several.
 
@@ -760,6 +796,9 @@ def build_server(
         model reads short; all when ``None``. ``list_sites`` is offered with
         several sites either way.
         A resource is offered only when the tool that reads the same data is.
+    :param local_files: Whether the tools may read a local JSON file, such as
+        ``data_file``. ``False`` over HTTP, where a local path means nothing to
+        the caller; the tools then refuse the option.
     :returns: The server, ready to ``run()``.
     :raises PloneConfigurationError: If a tool in ``tools`` is not one this
         server offers, such as a tool that changes a read-only site.
@@ -808,12 +847,12 @@ def build_server(
         server.add_tool(list_sites, annotations=READ)
     known.extend(_add_login(server, sites, wanted))
     _read_tools(add(READ), add(ACTION))
-    _block_tools(add, sites.writable)
+    _block_tools(add, sites.writable, local_files)
     _workflow_tools(add)
     _translation_tools(add, sites.writable)
     _working_copy_tools(add, sites.writable)
     if sites.writable:
-        _write_tools(add)
+        _write_tools(add, local_files)
         _operation_tools(add)
     unknown = sorted((wanted or set()) - set(known))
     if unknown:
@@ -1099,10 +1138,11 @@ def _read_tools(read: Register, action: Register) -> None:
         return {"status": response.status_code, "body": answer}
 
 
-def _write_tools(add: Callable[[ToolAnnotations], Register]) -> None:
+def _write_tools(add: Callable[[ToolAnnotations], Register], local_files: bool) -> None:
     """Register the tools that change the site.
 
     :param add: Registers a tool with its annotations.
+    :param local_files: Whether the tools may read a local JSON file.
     """
 
     @add(CREATE)
@@ -1128,13 +1168,26 @@ def _write_tools(add: Callable[[ToolAnnotations], Register]) -> None:
 
     @add(CHANGE)
     def update_content(
-        client: PloneClient, path: ItemPath, data: Data
+        client: PloneClient,
+        path: ItemPath,
+        data: Data = None,
+        data_file: Annotated[
+            str | None,
+            Field(
+                description="Path of a local .json file with the field values, "
+                "instead of data; for a large page. Not offered over HTTP."
+            ),
+        ] = None,
     ) -> dict[str, Any]:
         """Change field values of a content item; other fields are kept.
 
         Giving blocks replaces all of them; to change some, use add_blocks,
-        update_block or remove_blocks.
+        update_block, remove_blocks or edit_blocks. Give data or data_file.
         """
+        if data is not None and data_file is not None:
+            raise ValueError("Give data or data_file, not both")
+        if data_file is not None:
+            data = read_json_file(data_file, local_files, dict)
         item = client.content.update(path, blocks.prepare(data or {}))
         return _summary(item or {})
 
@@ -1327,11 +1380,14 @@ def _operation_tools(add: Callable[[ToolAnnotations], Register]) -> None:
         return operations.move_items(client, sources, target).to_dict()
 
 
-def _block_tools(add: Callable[[ToolAnnotations], Register], writable: bool) -> None:
+def _block_tools(
+    add: Callable[[ToolAnnotations], Register], writable: bool, local_files: bool
+) -> None:
     """Register the tools that read and change the blocks of an item.
 
     :param add: Registers a tool with its annotations.
     :param writable: Whether to register the tools that change blocks.
+    :param local_files: Whether the tools may read a local JSON file.
     """
 
     @add(READ)
@@ -1368,6 +1424,7 @@ def _block_tools(add: Callable[[ToolAnnotations], Register], writable: bool) -> 
             int | None,
             Field(ge=0, description="Index among the item's blocks; 0 is the top."),
         ] = None,
+        change_note: ChangeNote = None,
     ) -> dict[str, Any]:
         """Add blocks to an item, keeping the blocks it has.
 
@@ -1375,7 +1432,12 @@ def _block_tools(add: Callable[[ToolAnnotations], Register], writable: bool) -> 
         Returns the new block ids and an outline of the item's blocks.
         """
         return operations.add_blocks(
-            client, path, items, after=after, position=position
+            client,
+            path,
+            items,
+            after=after,
+            position=position,
+            change_note=change_note,
         ).to_dict()
 
     @add(CHANGE)
@@ -1390,10 +1452,11 @@ def _block_tools(add: Callable[[ToolAnnotations], Register], writable: bool) -> 
             bool,
             Field(description="Replace the block's data instead of merging."),
         ] = False,
+        change_note: ChangeNote = None,
     ) -> dict[str, Any]:
         """Change the data of one block, also inside a container."""
         return operations.update_block(
-            client, path, block_id, data, replace=replace
+            client, path, block_id, data, replace=replace, change_note=change_note
         ).to_dict()
 
     @add(DELETE)
@@ -1401,20 +1464,63 @@ def _block_tools(add: Callable[[ToolAnnotations], Register], writable: bool) -> 
         client: PloneClient,
         path: ItemPath,
         block_ids: Annotated[list[str], Field(description="Ids of the blocks.")],
+        change_note: ChangeNote = None,
     ) -> dict[str, Any]:
         """Remove blocks from an item, with any blocks inside them."""
-        return operations.remove_blocks(client, path, block_ids).to_dict()
+        return operations.remove_blocks(
+            client, path, block_ids, change_note=change_note
+        ).to_dict()
+
+    @add(CHANGE)
+    def edit_blocks(
+        client: PloneClient,
+        path: ItemPath,
+        changes: Annotated[
+            list[dict[str, Any]],
+            Field(
+                description="Changes, in order, each with an op. update: block_id, "
+                "data and replace. add: items, and after or position. remove: "
+                "block_ids. Ids of new blocks are in the result."
+            ),
+        ],
+        change_note: ChangeNote = None,
+    ) -> dict[str, Any]:
+        """Change several blocks of an item in one version, with one change note.
+
+        Use it for a group of small edits: update, add and remove blocks in
+        order, saved together. Returns the new block ids and an outline of the
+        item's blocks.
+        """
+        return operations.edit_blocks(
+            client, path, changes, change_note=change_note
+        ).to_dict()
 
     @add(CHANGE)
     def set_blocks(
-        client: PloneClient, path: ItemPath, items: Blocks
+        client: PloneClient,
+        path: ItemPath,
+        items: Blocks | None = None,
+        blocks_file: Annotated[
+            str | None,
+            Field(
+                description="Path of a local .json file with the list of blocks, "
+                "instead of items; for a large page. Not offered over HTTP."
+            ),
+        ] = None,
+        change_note: ChangeNote = None,
     ) -> dict[str, Any]:
         """Replace all the blocks of an item.
 
         Its title and description blocks stay at the top unless the new
-        blocks include blocks of those types.
+        blocks include blocks of those types. Give items or blocks_file.
         """
-        return operations.set_blocks(client, path, items).to_dict()
+        if (items is None) == (blocks_file is None):
+            raise ValueError("Give items or blocks_file, one of them")
+        if blocks_file is not None:
+            items = read_json_file(blocks_file, local_files, list)
+        return operations.set_blocks(
+            client, path, items or [], change_note=change_note
+        ).to_dict()
 
 
 def _workflow_tools(add: Callable[[ToolAnnotations], Register]) -> None:
@@ -1656,7 +1762,7 @@ def serve(
         rejected = tuple(rejected_sites(sites))
         for name in rejected:
             sys.stderr.write(f"plone-client: warning: {rejected_message(name)}\n")
-        server = build_server(sites, rejected, tools)
+        server = build_server(sites, rejected, tools, local_files=http is None)
         if http is None:
             server.run("stdio")
             return

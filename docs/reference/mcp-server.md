@@ -193,9 +193,18 @@ The server gives them ids and builds the layout, and goes through {func}`~plone_
 A mapping of block ids also works; its layout is then tidied with {func}`~plone_client.blocks.tidy`.
 A block without `@type` is refused with `ValueError` before any request is sent.
 
-`add_blocks`, `update_block`, `remove_blocks`, and `set_blocks` read the item, change its blocks, and save them with one `PATCH`.
+`add_blocks`, `update_block`, `remove_blocks`, `set_blocks`, and `edit_blocks` read the item, change its blocks, and save them with one `PATCH`.
 They work on blocks inside containers too, and return an outline of the saved blocks in `item.blocks`.
 They take no lock, so a change someone else saves between the read and the write is lost.
+
+Each of them takes an optional `change_note`, which is sent as `changeNote` and kept with the new version.
+`edit_blocks` applies several changes in order, each an `update`, an `add` or a `remove`, in one `PATCH` with one change note.
+A group of small edits then becomes one version instead of several.
+
+`update_content` takes `data_file`, and `set_blocks` takes `blocks_file`: the path of a local `.json` file that holds the field values, or the list of blocks.
+Only `.json` files are read.
+Give either the inline data or the file, not both.
+Over HTTP the server refuses the file options with an error, because a local path means nothing to a remote caller.
 
 (reference-assistant-server-modes)=
 

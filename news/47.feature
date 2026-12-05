@@ -1,0 +1,1 @@
+The MCP tools `update_content` and `set_blocks` read their data from a local `.json` file, with `data_file` and `blocks_file`, so a large payload no longer has to be copied into the tool call. Over HTTP the server refuses these options with an error, because a local path means nothing to a remote caller. @ericof

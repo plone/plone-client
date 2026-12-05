@@ -988,3 +988,96 @@ class TestSetBlocks:
         slate, title = result.changed[0]["added"]
         assert _order(body) == [title, "d", slate]
         assert result.changed[0]["removed"] == ["t", "a", "g"]
+
+
+class TestChangeNote:
+    @pytest.mark.parametrize(
+        "change",
+        [
+            lambda client, note: operations.update_block(
+                client, "/page", "a", {"plaintext": "Yo"}, change_note=note
+            ),
+            lambda client, note: operations.add_blocks(
+                client, "/page", [{"@type": "slate"}], change_note=note
+            ),
+            lambda client, note: operations.remove_blocks(
+                client, "/page", ["a"], change_note=note
+            ),
+            lambda client, note: operations.set_blocks(
+                client, "/page", [{"@type": "slate"}], change_note=note
+            ),
+            lambda client, note: operations.edit_blocks(
+                client,
+                "/page",
+                [{"op": "remove", "block_ids": ["a"]}],
+                change_note=note,
+            ),
+        ],
+    )
+    def test_sent_as_change_note(self, client, page, change):
+        change(client, "Fixed a typo")
+        assert _saved(page)["changeNote"] == "Fixed a typo"
+
+    @pytest.mark.parametrize("note", [None, ""])
+    def test_not_sent_without_a_note(self, client, page, note):
+        operations.remove_blocks(client, "/page", ["a"], change_note=note)
+        assert "changeNote" not in _saved(page)
+
+
+class TestEditBlocks:
+    def test_several_changes_make_one_patch(self, client, page):
+        result = operations.edit_blocks(
+            client,
+            "/page",
+            [
+                {"op": "update", "block_id": "a", "data": {"plaintext": "Changed"}},
+                {"op": "add", "items": [{"@type": "image"}], "after": "d"},
+                {"op": "remove", "block_ids": ["g"]},
+            ],
+            change_note="Three small edits",
+        )
+        assert [r.method for r in page.requests].count("PATCH") == 1
+        body = _saved(page)
+        (new,) = result.changed[0]["added"]
+        assert result.changed[0]["updated"] == ["a"]
+        assert result.changed[0]["removed"] == ["g"]
+        assert _order(body) == ["t", "d", new, "a"]
+        assert body["blocks"]["a"]["plaintext"] == "Changed"
+        assert "g" not in body["blocks"]
+        assert body["changeNote"] == "Three small edits"
+        assert [entry["id"] for entry in result.item["blocks"]] == _order(body)
+
+    def test_changes_run_in_order(self, client, page):
+        result = operations.edit_blocks(
+            client,
+            "/page",
+            [
+                {"op": "add", "items": [{"@type": "image"}], "position": 0},
+                {"op": "remove", "block_ids": ["a"]},
+            ],
+        )
+        (new,) = result.changed[0]["added"]
+        # Position 0 is the top, but the title block stays first
+        assert _order(_saved(page)) == ["t", new, "d", "g"]
+
+    @pytest.mark.parametrize(
+        "changes,message",
+        [
+            ([], "No changes given"),
+            ([{"op": "move", "block_id": "a"}], "Unknown op 'move'"),
+            ([{"op": "update", "block_id": "a"}], "needs data"),
+            ([{"op": "add", "items": []}], "non-empty list"),
+            ([{"op": "remove", "block_ids": ["nope"]}], "No block 'nope'"),
+            (
+                [
+                    {"op": "update", "block_id": "a", "data": {"plaintext": "x"}},
+                    {"op": "remove", "block_ids": ["nope"]},
+                ],
+                "No block 'nope'",
+            ),
+        ],
+    )
+    def test_refused_batch_sends_nothing(self, client, page, changes, message):
+        with pytest.raises(ValueError, match=message):
+            operations.edit_blocks(client, "/page", changes)
+        assert not [r for r in page.requests if r.method == "PATCH"]

@@ -230,7 +230,7 @@ Keep the tool out of the list unless you need it.
 
 <!-- source: src/plone_client/mcp_server.py _block_tools, Site.lock -->
 
-`add_blocks`, `update_block`, `remove_blocks`, and `set_blocks` read an item, change its blocks, and save them.
+`add_blocks`, `update_block`, `remove_blocks`, `set_blocks`, and `edit_blocks` read an item, change its blocks, and save them.
 The server runs one tool at a time per site, so two calls to one server do not collide.
 An editor working in Volto at the same moment is another matter: what they save between the read and the write can be lost.
 Let an agent work on staging, or on items nobody is editing.

@@ -363,3 +363,25 @@ def test_upload_single_file_options(invoke, tmp_path):
     run = invoke("upload", "/media", str(a), str(b), "--title", "T")
     assert run.exit_code == 2
     assert "single file" in run.error["message"]
+
+
+BLOCK_LIST = '{"blocks": [{"@type": "slate", "plaintext": "Hi"}]}'
+
+
+def test_update_takes_a_list_of_blocks(invoke, site):
+    run = invoke("update", "/news/doc", "-d", BLOCK_LIST, "-n")
+    body = run.json["json"]
+    assert "warning" not in run.json
+    (block_id,) = body["blocks_layout"]["items"]
+    assert body["blocks"] == {block_id: {"@type": "slate", "plaintext": "Hi"}}
+    assert site.requests == []
+
+
+def test_create_takes_a_list_of_blocks(invoke, site):
+    run = invoke("create", "/news", "Document", "-d", BLOCK_LIST, "-n")
+    body = run.json["json"]
+    # The folder's type check may warn; the blocks must not be the reason
+    assert "plone_client.blocks" not in run.json.get("warning", "")
+    (block_id,) = body["blocks_layout"]["items"]
+    assert body["blocks"] == {block_id: {"@type": "slate", "plaintext": "Hi"}}
+    assert [r.method for r in site.requests if r.method != "GET"] == []
