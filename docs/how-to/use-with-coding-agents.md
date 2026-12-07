@@ -1,8 +1,8 @@
 ---
 myst:
   html_meta:
-    "description": "Let a coding agent such as Claude Code, Codex, Cursor, Copilot, or Gemini CLI manage a Plone site through the plone-client command line and its skill."
-    "property=og:description": "Let a coding agent such as Claude Code, Codex, Cursor, Copilot, or Gemini CLI manage a Plone site through the plone-client command line and its skill."
+    "description": "Let a coding agent such as Claude Code, Codex, Cursor, Copilot, Gemini CLI, or Hermes Agent manage a Plone site through the plone-client command line and its skill."
+    "property=og:description": "Let a coding agent such as Claude Code, Codex, Cursor, Copilot, Gemini CLI, or Hermes Agent manage a Plone site through the plone-client command line and its skill."
     "property=og:title": "Use plone-client with coding agents"
 ---
 
@@ -92,6 +92,20 @@ plone-client skill install --dir .agents/skills
 
 Gemini CLI also reads `.gemini/skills`.
 :::
+
+:::{tab-item} Hermes Agent
+:sync: hermesagent
+
+<!-- source: https://hermesagent.com/docs/user-guide/features/skills, read on 2026-12-07 -->
+
+```shell
+plone-client skill install --dir .hermes/skills
+```
+
+Hermes Agent also reads `.agents/skills`, which the Codex tab installs.
+It loads project skills only after you trust the repository.
+Run `hermes skills trust` in the project to trust it.
+:::
 ::::
 
 Commit the file to share it with everyone working on the project.
@@ -102,9 +116,11 @@ To install it for every project instead, pass the directory in your home.
 ```shell
 plone-client skill install --user
 plone-client skill install --dir ~/.agents/skills
+plone-client skill install --dir ~/.hermes/skills
 ```
 
 `--user` writes to `~/.claude/skills`.
+Hermes Agent reads `~/.hermes/skills` in every project.
 
 Run the command again after upgrading plone-client, to replace the skill with the new version.
 

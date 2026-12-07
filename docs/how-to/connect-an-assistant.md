@@ -1,8 +1,8 @@
 ---
 myst:
   html_meta:
-    "description": "Connect a chat assistant or an agent to a Plone site through the plone-client MCP server: Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, or your own client."
-    "property=og:description": "Connect a chat assistant or an agent to a Plone site through the plone-client MCP server: Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, or your own client."
+    "description": "Connect a chat assistant or an agent to a Plone site through the plone-client MCP server: Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Hermes Agent, or your own client."
+    "property=og:description": "Connect a chat assistant or an agent to a Plone site through the plone-client MCP server: Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, Hermes Agent, or your own client."
     "property=og:title": "Connect an assistant through the MCP server"
 ---
 
@@ -180,6 +180,21 @@ Add the server to `.gemini/settings.json` in the project, or to `~/.gemini/setti
   }
 }
 ```
+:::
+
+:::{tab-item} Hermes Agent
+:sync: hermesagent
+
+<!-- source: https://hermesagent.com/docs/user-guide/features/mcp, and hermes_cli/mcp_config.py in NousResearch/hermes-agent, read on 2026-12-07 -->
+
+Add the server with the command.
+Hermes writes it to `~/.hermes/config.yaml`.
+
+```shell
+hermes mcp add plone-blog --command plone-client --args mcp --profile blog
+```
+
+Keep `--args` last, as Hermes requires.
 :::
 
 :::{tab-item} Other clients
@@ -403,6 +418,23 @@ bearer_token_env_var = "PLONE_MCP_TOKEN"
 ```shell
 gemini mcp add --transport http --header "Authorization: Bearer $TOKEN" plone-blog http://127.0.0.1:8000/mcp
 ```
+:::
+
+:::{tab-item} Hermes Agent
+:sync: hermesagent
+
+<!-- source: https://hermesagent.com/docs/user-guide/features/mcp, and hermes_cli/mcp_config.py in NousResearch/hermes-agent, read on 2026-12-07 -->
+
+Add the server with its URL.
+Hermes asks whether the server needs authentication: answer yes, and paste the token from the `TOKEN` variable above.
+
+<!-- check: skip -->
+```shell
+hermes mcp add plone-blog --url http://127.0.0.1:8000/mcp
+```
+
+Hermes keeps the token in plain text in `~/.hermes/.env`, not in the keyring.
+Its configuration file refers to the token by name, so the token itself stays out of that file.
 :::
 ::::
 
