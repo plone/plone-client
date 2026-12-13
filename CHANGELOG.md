@@ -9,6 +9,28 @@
 
 <!-- towncrier release notes start -->
 
+## 1.0.0a6 (2026-12-13)
+
+
+### New features:
+
+- `plone-client profile set NAME KEY=VALUE…` changes some settings of an existing profile and leaves the others and its secret as they are, so one setting no longer needs `profile add --replace`, which asks for the secret again. `profile unset NAME KEY…` returns a setting to the defaults' value. The new profile is checked like any other before the configuration file is written, so an unknown key, a value of the wrong kind or an invalid value is refused and the file stays as it was; the name, `auth` and `secret` cannot be changed this way. @ericof [#44](https://github.com/plone/plone-client/issues/44)
+- The MCP tools `update_block`, `add_blocks`, `remove_blocks` and `set_blocks` take an optional `change_note`, which is sent as `changeNote` and kept with the new version. The new tool `edit_blocks` applies several block changes (update, add and remove) in one `PATCH` with one change note, so a group of small edits becomes one version. @ericof [#46](https://github.com/plone/plone-client/issues/46)
+- The MCP tools `update_content` and `set_blocks` read their data from a local `.json` file, with `data_file` and `blocks_file`, so a large payload no longer has to be copied into the tool call. Over HTTP the server refuses these options with an error, because a local path means nothing to a remote caller. @ericof [#47](https://github.com/plone/plone-client/issues/47)
+- `plone-client create` and `plone-client update` accept an ordered list of blocks in `--data` and build the block ids and `blocks_layout` the way the MCP tools do, so the same JSON works in both. @ericof [#48](https://github.com/plone/plone-client/issues/48)
+
+
+### Internal:
+
+- Releases are cut with repoplone 2.x, pinned in the `release` dependency group, and published to PyPI from GitHub Actions with trusted publishing. @ericof [#56](https://github.com/plone/plone-client/issues/56)
+- Added the listing metadata to `repository.toml`: `description`, `documentation_url` and `keywords` in the `[repository]` table. The package keywords gain `mcp`. @ericof 
+- The tables of commands in the documentation are generated with Typer 0.29 too, which no longer keeps a Click type on each parameter. @ericof 
+
+
+### Documentation:
+
+- Documented how to register the plone-client MCP server with Hermes Agent, and where Hermes reads the plone-client skill. @ericof [#55](https://github.com/plone/plone-client/issues/55)
+
 ## 1.0.0a5 (2026-11-20)
 
 
