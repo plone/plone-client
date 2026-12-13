@@ -27,6 +27,8 @@ folderish
 fieldset
 gettext
 getter
+Hermes
+hermesagent
 hostname(s)?
 JavaScript
 [Jj]enkins

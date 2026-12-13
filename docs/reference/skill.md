@@ -33,7 +33,7 @@ The command replaces an older copy, and prints `installed`, with the path of `SK
 
 ## Directories each agent reads
 
-<!-- source: the documentation of each agent, read on 2026-10-31 -->
+<!-- source: the documentation of each agent, read on 2026-10-31; Hermes Agent on 2026-12-07 -->
 
 | Agent | In a project | For a user |
 |---|---|---|
@@ -42,6 +42,7 @@ The command replaces an older copy, and prints `installed`, with the path of `SK
 | [Cursor](https://cursor.com/docs/skills) | `.agents/skills`, `.cursor/skills`, and, for compatibility, `.claude/skills`, `.codex/skills` | `~/.agents/skills`, `~/.cursor/skills`, and, for compatibility, `~/.claude/skills`, `~/.codex/skills` |
 | [Gemini CLI](https://geminicli.com/docs/cli/skills) | `.agents/skills`, `.gemini/skills` | `~/.agents/skills`, `~/.gemini/skills` |
 | [VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills) | `.agents/skills`, `.claude/skills`, `.github/skills` | `~/.agents/skills`, `~/.claude/skills`, `~/.copilot/skills` |
+| [Hermes Agent](https://hermesagent.com/docs/user-guide/features/skills) | `.hermes/skills`, `.agents/skills`, which Hermes loads after `hermes skills trust` | `~/.hermes/skills` |
 
 ## The skill
 

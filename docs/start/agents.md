@@ -18,7 +18,7 @@ Where your model runs decides what to set up.
 
 | Your model runs | Use | Start with |
 |---|---|---|
-| In a terminal or an editor, such as Claude Code, Codex, or Cursor | The {term}`skill` and the command line | {ref}`howto-agents` |
+| In a terminal or an editor, such as Claude Code, Codex, Cursor, or Hermes Agent | The {term}`skill` and the command line | {ref}`howto-agents` |
 | In Claude Desktop | The {term}`MCP` server, over standard input and output | {ref}`howto-claude-desktop` |
 | In another chat application | The MCP server, over standard input and output | {ref}`howto-assistant` |
 | On another computer, or shared by a team | The MCP server, over HTTP | {ref}`howto-assistant` |
