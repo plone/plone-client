@@ -5,9 +5,12 @@ spec_version = "2"
 
 [repository]
 name = "plone-client"
+description = "Python library and command line client for Plone sites, built on plone.restapi"
 changelog = "CHANGELOG.md"
 version = "version.txt"
 issues_url = "https://github.com/plone/plone-client/issues"
+documentation_url = "https://plone.github.io/plone-client"
+keywords = ["plone", "rest", "api", "cms", "client", "cli", "mcp"]
 
 [[package]]
 type = "python"
