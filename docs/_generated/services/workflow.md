@@ -84,6 +84,69 @@ curl -i -X GET http://localhost:8080/Plone/++api++/news/release-party/@workflow 
 
 This shows only `state`, `transitions`. This shows only `@id`, `title` of each entry.
 
+### `client.workflow.chain`
+
+Every workflow of an item, with its state and transitions.
+
+See {meth}`~plone_client.managers.workflow.WorkflowManager.chain`.
+
+This site does not run collective.multiworkflow, so the item has one workflow, described from the usual answer.
+
+Calls `GET /news/release-party/@workflow` ([`plone.restapi` documentation](https://6.docs.plone.org/plone.restapi/docs/source/endpoints/workflow.html)).
+
+`````{tab-set}
+:sync-group: service-example
+
+````{tab-item} Python
+:sync: python
+
+```python
+client.workflow.chain("/news/release-party")
+```
+````
+
+````{tab-item} HTTP
+:sync: http
+
+```http
+GET /Plone/++api++/news/release-party/@workflow HTTP/1.1
+Host: localhost:8080
+Accept: application/json
+Authorization: Basic YWRtaW46YWRtaW4=
+```
+
+```shell
+curl -i -X GET http://localhost:8080/Plone/++api++/news/release-party/@workflow -H 'accept: application/json' -u admin:admin
+```
+````
+`````
+
+```json
+[
+  {
+    "workflow_id": null,
+    "title": null,
+    "state_variable": "review_state",
+    "state": {
+      "id": "private",
+      "title": "Private"
+    },
+    "transitions": [
+      {
+        "@id": "http://localhost:8080/Plone/news/release-party/@workflow/publish",
+        "title": "Publish"
+      },
+      {
+        "@id": "http://localhost:8080/Plone/news/release-party/@workflow/submit",
+        "title": "Submit for publication"
+      }
+    ]
+  }
+]
+```
+
+This shows only `workflow_id`, `title`, `state_variable`, `state`, `transitions` of each entry.
+
 ### `client.workflow.transition`
 
 Run a workflow transition.

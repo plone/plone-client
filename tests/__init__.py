@@ -182,3 +182,89 @@ DOCUMENT = {
     "blocks": {},
     "blocks_layout": {"items": []},
 }
+
+
+def _transition(path: str, transition: str, title: str) -> dict[str, str]:
+    return {"@id": f"{SITE_URL}{path}/@workflow/{transition}", "title": title}
+
+
+#: ``@workflow`` of an item without additional workflows, as
+#: collective.multiworkflow's documentation records it.
+PLAIN = {
+    "@id": f"{SITE_URL}/plain-doc/@workflow",
+    "history": [
+        {
+            "action": None,
+            "actor": "admin",
+            "comments": "",
+            "review_state": "private",
+            "time": "1995-07-31T17:30:00+00:00",
+            "title": "Private",
+        }
+    ],
+    "state": {"id": "private", "title": "Private"},
+    "transitions": [
+        _transition("/plain-doc", "publish", "Publish"),
+        _transition("/plain-doc", "submit", "Submit for publication"),
+    ],
+}
+
+#: ``@workflow`` of an item in two workflows, as collective.multiworkflow's
+#: documentation records it.
+MULTI = {
+    "@id": f"{SITE_URL}/member-profile/@workflow",
+    "chain": [
+        {
+            "history": [
+                {
+                    "action": None,
+                    "actor": "admin",
+                    "comments": "",
+                    "review_state": "private",
+                    "time": "1995-07-31T17:30:00+00:00",
+                }
+            ],
+            "state": {"id": "private", "title": "Private"},
+            "state_variable": "review_state",
+            "title": "Simple Publication Workflow",
+            "transitions": [
+                _transition("/member-profile", "publish", "Publish"),
+                _transition("/member-profile", "submit", "Submit for publication"),
+            ],
+            "workflow_id": "simple_publication_workflow",
+        },
+        {
+            "history": [
+                {
+                    "action": None,
+                    "actor": "admin",
+                    "comments": "",
+                    "time": "1995-07-31T17:30:00+00:00",
+                    "workflow_states": "pending",
+                }
+            ],
+            "state": {"id": "pending", "title": "Pending"},
+            "state_variable": "workflow_states",
+            "title": "Membership",
+            "transitions": [
+                _transition("/member-profile", "activate", "Activate"),
+            ],
+            "workflow_id": "foundation_member_workflow",
+        },
+    ],
+    "history": [
+        {
+            "action": None,
+            "actor": "admin",
+            "comments": "",
+            "review_state": "private",
+            "time": "1995-07-31T17:30:00+00:00",
+            "title": "Private",
+        }
+    ],
+    "state": {"id": "private", "title": "Private"},
+    "transitions": [
+        _transition("/member-profile", "publish", "Publish"),
+        _transition("/member-profile", "submit", "Submit for publication"),
+    ],
+}

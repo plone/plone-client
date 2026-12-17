@@ -23,6 +23,7 @@ run-a-plone-site-for-testing
 sync-content
 create-content-in-one-step
 publish-a-news-item
+work-with-several-workflows
 build-any-block
 upload-files
 preview-changes
@@ -99,6 +100,13 @@ Pages from Markdown, items with files, folders of documents.
 :link-type: doc
 
 From a draft to a published item with a lead image.
+````
+
+````{grid-item-card} 🔀 Work with items in several workflows
+:link: work-with-several-workflows
+:link-type: doc
+
+Read and run every workflow of an item, on sites with collective.multiworkflow.
 ````
 
 ````{grid-item-card} 🧱 Build any block

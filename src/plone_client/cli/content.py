@@ -320,6 +320,15 @@ def order(
     emit(ctx, [entry["@id"] for entry in client.content.children(folder)])
 
 
+def _transition_ids(info: dict[str, Any]) -> list[str]:
+    """Ids of the transitions in a workflow answer, or in an entry of its chain.
+
+    :param info: Holds ``transitions``, each with the ``@id`` to post to.
+    :returns: The last part of each ``@id``.
+    """
+    return [entry["@id"].rsplit("/", 1)[-1] for entry in info.get("transitions", [])]
+
+
 @commands.command(rich_help_panel=panels.CONTENT_CHANGE)
 def workflow(
     ctx: typer.Context,
@@ -341,21 +350,31 @@ def workflow(
         bool, typer.Option(help="Also run it on the items inside a folder.")
     ] = False,
 ) -> None:
-    """Show the workflow state of an item, or run a transition."""
+    """Show the workflow state of an item, or run a transition.
+
+    On sites with collective.multiworkflow, an item in several workflows also
+    shows ``workflows``: each one with its state and transitions, which run
+    like any other.
+    """
     client = get_state(ctx).client
     if transition is None:
         info = client.workflow.get(ref)
-        emit(
-            ctx,
-            {
-                "state": info.get("state"),
-                "transitions": [
-                    entry["@id"].rsplit("/", 1)[-1]
-                    for entry in info.get("transitions", [])
-                ],
-                "history": info.get("history", []),
-            },
-        )
+        shown: dict[str, Any] = {
+            "state": info.get("state"),
+            "transitions": _transition_ids(info),
+            "history": info.get("history", []),
+        }
+        if "chain" in info:
+            shown["workflows"] = [
+                {
+                    "workflow_id": entry.get("workflow_id"),
+                    "title": entry.get("title"),
+                    "state": entry.get("state"),
+                    "transitions": _transition_ids(entry),
+                }
+                for entry in info["chain"]
+            ]
+        emit(ctx, shown)
         return
     emit(
         ctx,

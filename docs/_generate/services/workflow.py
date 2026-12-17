@@ -15,6 +15,14 @@ EXAMPLES = [
         doc="workflow",
     ),
     Example(
+        "workflow.chain",
+        'client.workflow.chain("/news/release-party")',
+        keep=("workflow_id", "title", "state_variable", "state", "transitions"),
+        doc="workflow",
+        text="This site does not run collective.multiworkflow, so the item "
+        "has one workflow, described from the usual answer.",
+    ),
+    Example(
         "workflow.transition",
         'client.workflow.transition(\n    "/news/release-party",\n'
         '    "publish",\n    comment="Ready for readers.",\n)',

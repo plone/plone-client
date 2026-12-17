@@ -53,7 +53,7 @@ plone-client sharing /news/item
 plone-client create /news "News Item" --title "Title" --description "Summary" --publish publish
 plone-client update /news/item -s subjects:='["plone", "release"]'
 plone-client update /news/item -d @fields.json
-plone-client workflow /news/item                  # state and available transitions
+plone-client workflow /news/item                  # state and available transitions; `workflows` lists each one of an item in several
 plone-client workflow /news/item publish
 plone-client workflow /news publish --recursive
 plone-client copy /news/item --to /archive
