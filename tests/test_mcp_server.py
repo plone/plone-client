@@ -1,3 +1,5 @@
+from . import MULTI
+from . import PLAIN
 from . import SITE_URL
 from mcp.server.mcpserver.exceptions import ToolError
 from pathlib import Path
@@ -439,6 +441,42 @@ def test_get_workflow(client, site):
             {"id": "submit", "title": "Submit"},
         ],
     }
+
+
+def test_get_workflow_without_additional_workflows(client, site):
+    site.add("GET", "/plain-doc/@workflow", PLAIN)
+    server = mcp_server.build_server(client)
+    assert "workflows" not in call(server, "get_workflow", path="/plain-doc")
+
+
+def test_get_workflow_with_additional_workflows(client, site):
+    site.add("GET", "/member-profile/@workflow", MULTI)
+    server = mcp_server.build_server(client)
+    found = call(server, "get_workflow", path="/member-profile")
+    publication = [
+        {"id": "publish", "title": "Publish"},
+        {"id": "submit", "title": "Submit for publication"},
+    ]
+    assert found == {
+        "state": {"id": "private", "title": "Private"},
+        "transitions": publication,
+        "workflows": [
+            {
+                "workflow_id": "simple_publication_workflow",
+                "title": "Simple Publication Workflow",
+                "state": {"id": "private", "title": "Private"},
+                "transitions": publication,
+            },
+            {
+                "workflow_id": "foundation_member_workflow",
+                "title": "Membership",
+                "state": {"id": "pending", "title": "Pending"},
+                "transitions": [{"id": "activate", "title": "Activate"}],
+            },
+        ],
+    }
+    call(server, "run_transition", path="/member-profile", transition="activate")
+    assert site.site_path(site.last) == "/member-profile/@workflow/activate"
 
 
 def test_get_vocabulary(client, site):

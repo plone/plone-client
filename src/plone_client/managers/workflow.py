@@ -15,6 +15,38 @@ class WorkflowManager(BaseManager):
         """
         return self._client.get(self._service(ref, "@workflow"))
 
+    def chain(self, ref: str) -> list[dict[str, Any]]:
+        """Every workflow of an item, with its state and transitions.
+
+        Sites with ``collective.multiworkflow`` list them under ``chain`` for
+        content that takes part in more than one workflow. For other content,
+        and on other sites, the one workflow of the item is described in the
+        same shape, with ``workflow_id`` and ``title`` set to ``None``, since
+        ``plone.restapi`` does not report them.
+
+        :param ref: Path or URL of the item.
+        :returns: One entry per workflow, the one driving ``review_state``
+            first, each with ``workflow_id``, ``title``, ``state_variable``,
+            ``state``, ``transitions`` and ``history``; an empty list for an
+            item without a workflow.
+        """
+        info = self.get(ref)
+        if "chain" in info:
+            return info["chain"]
+        # plone.restapi answers an item without a workflow with an empty state
+        if not (info.get("state") or {}).get("id"):
+            return []
+        return [
+            {
+                "workflow_id": None,
+                "title": None,
+                "state_variable": "review_state",
+                "state": info["state"],
+                "transitions": info.get("transitions", []),
+                "history": info.get("history", []),
+            }
+        ]
+
     def transition(
         self,
         ref: str,

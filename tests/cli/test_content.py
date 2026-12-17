@@ -1,4 +1,6 @@
 from .. import DOCUMENT
+from .. import MULTI
+from .. import PLAIN
 from .. import SITE_URL
 
 import base64
@@ -253,6 +255,34 @@ def test_workflow_info_and_transition(invoke, site):
     }
     invoke("workflow", "/doc", "publish", "--comment", "Go", "--recursive")
     assert site.body() == {"comment": "Go", "include_children": True}
+
+
+def test_workflow_without_additional_workflows(invoke, site):
+    site.add("GET", "/plain-doc/@workflow", PLAIN)
+    run = invoke("workflow", "/plain-doc")
+    assert "workflows" not in run.json
+
+
+def test_workflow_with_additional_workflows(invoke, site):
+    site.add("GET", "/member-profile/@workflow", MULTI)
+    run = invoke("workflow", "/member-profile")
+    assert run.json["transitions"] == ["publish", "submit"]
+    assert run.json["workflows"] == [
+        {
+            "workflow_id": "simple_publication_workflow",
+            "title": "Simple Publication Workflow",
+            "state": {"id": "private", "title": "Private"},
+            "transitions": ["publish", "submit"],
+        },
+        {
+            "workflow_id": "foundation_member_workflow",
+            "title": "Membership",
+            "state": {"id": "pending", "title": "Pending"},
+            "transitions": ["activate"],
+        },
+    ]
+    invoke("workflow", "/member-profile", "activate")
+    assert site.site_path(site.last) == "/member-profile/@workflow/activate"
 
 
 def test_blocks(invoke, site):

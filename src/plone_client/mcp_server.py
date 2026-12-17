@@ -1533,16 +1533,34 @@ def _workflow_tools(add: Callable[[ToolAnnotations], Register]) -> None:
     def get_workflow(client: PloneClient, path: ItemPath) -> dict[str, Any]:
         """The workflow state of an item and the transitions it can run now.
 
-        Pass a transition id to run_transition.
+        Pass a transition id to run_transition. An item in several workflows
+        also lists each one under workflows, with its own state and
+        transitions; the top-level ones belong to the first, which sets
+        review_state. run_transition runs a transition of any of them.
         """
-        found = client.workflow.get(path)
-        return {
-            "state": found.get("state"),
-            "transitions": [
+
+        def transitions(info: dict[str, Any]) -> list[dict[str, Any]]:
+            return [
                 {"id": entry["@id"].rsplit("/", 1)[-1], "title": entry.get("title")}
-                for entry in found.get("transitions") or []
-            ],
+                for entry in info.get("transitions") or []
+            ]
+
+        found = client.workflow.get(path)
+        result: dict[str, Any] = {
+            "state": found.get("state"),
+            "transitions": transitions(found),
         }
+        if "chain" in found:
+            result["workflows"] = [
+                {
+                    "workflow_id": entry.get("workflow_id"),
+                    "title": entry.get("title"),
+                    "state": entry.get("state"),
+                    "transitions": transitions(entry),
+                }
+                for entry in found["chain"]
+            ]
+        return result
 
     @add(READ)
     def get_vocabulary(
