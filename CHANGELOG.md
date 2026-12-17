@@ -9,6 +9,18 @@
 
 <!-- towncrier release notes start -->
 
+## 1.0.0a7 (2026-12-17)
+
+
+### New features:
+
+- `client.workflow.chain()` returns every workflow of an item, with its state and transitions. On sites with collective.multiworkflow it reads the `chain` that `@workflow` reports; elsewhere it describes the item's one workflow in the same shape. On those sites, `plone-client workflow` and the MCP tool `get_workflow` also show each workflow of an item in several, with its state and transitions, under `workflows`. `plone_client.utils.format_state()` and `parse_state()` build and split the values of the add-on's `workflow_states` index. @ericof [#63](https://github.com/plone/plone-client/issues/63)
+
+
+### Documentation:
+
+- Add the how-to guide "Work with items in several workflows", for sites with collective.multiworkflow. @ericof [#63](https://github.com/plone/plone-client/issues/63)
+
 ## 1.0.0a6 (2026-12-13)
 
 
