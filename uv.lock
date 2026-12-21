@@ -1504,7 +1504,7 @@ docs = [
     { name = "vale", specifier = ">=3.9.0" },
 ]
 lint = [{ name = "mypy", specifier = ">=1.13.0" }]
-release = [{ name = "repoplone", specifier = "==2.0.0a3" }]
+release = [{ name = "repoplone", specifier = "==2.0.0a5" }]
 test = [
     { name = "pytest", specifier = ">=8.3.0" },
     { name = "pytest-cov", specifier = ">=6.0.0" },
@@ -1956,7 +1956,7 @@ wheels = [
 
 [[package]]
 name = "repoplone"
-version = "2.0.0a3"
+version = "2.0.0a5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dynaconf" },
@@ -1974,9 +1974,9 @@ dependencies = [
     { name = "typer" },
     { name = "zest-pocompile" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/58/d4/451d7aaa749b4e90f5c451865b8069c6ff7edea1a5ba05ab1b65f68fe1ed/repoplone-2.0.0a3.tar.gz", hash = "sha256:e6acbc7b46aa6a2a829b41d2355c775a7a963ace2bc030ec114002787eb3b2bd", size = 4488606, upload-time = "2026-12-04T17:04:21.029Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/15/787d4286ac3fbe40815d3df7ad2792fb966ab265b58b65f628d4ba646753/repoplone-2.0.0a5.tar.gz", hash = "sha256:23d9c80ebd58d1dddd5a1206957e7d62496c42aaec864259c7aba9f924cb2ccc", size = 4503574, upload-time = "2026-12-17T00:29:36.15Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b8/53/4a2c60707d164e3cf75af9a0987b4852b6031a296fa5034f46b9d1fb6821/repoplone-2.0.0a3-py3-none-any.whl", hash = "sha256:21f336f2085cd449bc3965b0374f49098626646fc1f904e7a66c9016ba3f7bee", size = 129454, upload-time = "2026-12-04T17:04:19.505Z" },
+    { url = "https://files.pythonhosted.org/packages/78/5e/19aad7088ae100b691176778b6665b172f9f46eead20e86a6471a4d8b7c8/repoplone-2.0.0a5-py3-none-any.whl", hash = "sha256:5503d57cc15f83598690daf3964774be190f7289616a3fdf34af151f4a0cab3e", size = 138727, upload-time = "2026-12-17T00:29:34.214Z" },
 ]
 
 [[package]]
