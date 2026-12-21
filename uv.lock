@@ -2703,11 +2703,11 @@ wheels = [
 
 [[package]]
 name = "vale"
-version = "3.28.1.0"
+version = "3.31.0.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ea/59/3e0223bffde56e581c31c58bfdf891c25ba46053f7da4b1c93a174015dd4/vale-3.28.1.0.tar.gz", hash = "sha256:6dcaa00f54e58d13038e560ba048257ce79f940044e2c5324973425bb81f6753", size = 5915, upload-time = "2026-11-23T08:49:37.394Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/67/e6/e717ffe9eafc17c84e5c7cb0a4a45b65e9e5a3b816245aaffba3123469f3/vale-3.31.0.0.tar.gz", hash = "sha256:156cee1ac5ec3c377d86239aa941c5eb5e9d146dac204933dd6990ae5dda4124", size = 5895, upload-time = "2026-12-14T17:03:05.116Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/7d/774ae234a45889669948d55f547a22534d92c1ce08815738f5c8ea909c4b/vale-3.28.1.0-py3-none-any.whl", hash = "sha256:f5bc23262cf106bf9b58a2f5c2d78632f6f2d82c3561b42531d2f1457b7a053f", size = 6382, upload-time = "2026-11-23T08:49:36.497Z" },
+    { url = "https://files.pythonhosted.org/packages/76/44/a7f59af73e40dbaab74b82279a98e985dfe62ee3a7fd3167e7c23617c775/vale-3.31.0.0-py3-none-any.whl", hash = "sha256:a6b0497a6de9e618049a8a6704033bd209c08b77fd9cdf17a2b8aa3d098b123c", size = 6382, upload-time = "2026-12-14T17:03:04.166Z" },
 ]
 
 [[package]]
