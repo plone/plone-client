@@ -85,7 +85,7 @@ docs = [
 ]
 release = [
     # Pinned: `make release` runs this exact repoplone version
-    "repoplone==2.0.0a3",
+    "repoplone==2.0.0a5",
 ]
 
 [tool.uv]
